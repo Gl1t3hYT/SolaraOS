@@ -138,12 +138,15 @@ textarea.notepad-area{width:100%;height:100%;background:transparent;border:none;
 
 <script>
 // ============================================================
-//  CHAT SERVER SETTING — paste your Firebase Realtime Database
-//  URL between the quotes, e.g.
-//  const CHAT_DB_URL = 'https://yourproject-default-rtdb.firebaseio.com';
+//  CHAT SERVER SETTING — your Firebase Realtime Database URL.
 //  Leave empty for local-only chat (same browser only).
 // ============================================================
-const CHAT_DB_URL = 'https://solaraos-2c262-default-rtdb.firebaseio.com/';
+const CHAT_DB_URL = 'https://solaraos-2c262-default-rtdb.firebaseio.com';
+
+// The global group chat everyone is added to automatically
+const PUBLIC_ID = 'gc-public';
+const PUBLIC_NAME = 'Public Chat';
+const PUBLIC_CODE = 'PUBLIC';
 
 let zIndexCounter = 100;
 let windowOffset = 0;
@@ -391,21 +394,35 @@ async function sha(s) {
   return 'x' + h.toString(36);
 }
 
+// Makes sure the Public Chat exists and the given user is a member of it
+async function ensurePublicChat(store, key, name) {
+  const chat = await store.get('chats/' + PUBLIC_ID);
+  if (!chat) {
+    await store.put('chats/' + PUBLIC_ID, { type: 'gc', name: PUBLIC_NAME, code: PUBLIC_CODE, members: { [key]: name } });
+    await store.put('codes/' + PUBLIC_CODE, { t: 'g', id: PUBLIC_ID });
+  } else if (!chat.members || !chat.members[key]) {
+    await store.put(`chats/${PUBLIC_ID}/members/${key}`, name);
+  }
+  if (!(await store.get(`userchats/${key}/${PUBLIC_ID}`))) {
+    await store.put(`userchats/${key}/${PUBLIC_ID}`, true);
+  }
+}
+
 // ---------------- Chat App ----------------
 function initChat(win) {
   const store = chatStore;
   const $ = (s) => win.querySelector(s);
   const SESSION = 'solaraos_chat_user';
   let me = localStorage.getItem(SESSION);
-  let myUser = null, cur = null, sig = '';
+  let myUser = null, cur = null, sig = '', publicChecked = false;
   const meta = {};
-  let running = false, again = false, loggedOutByUser = false;
+  let running = false, again = false;
 
   const modeText = store.remote ? '🟢 Online — chats sync across devices' : '🟡 Local mode — set CHAT_DB_URL to chat across devices';
   win.querySelectorAll('.ch-mode').forEach(m => { m.textContent = modeText; m.classList.add(store.remote ? 'on' : 'off'); });
 
   const setErr = (sel, t) => { $(sel).textContent = t; };
-  const fail = (sel) => (e) => setErr(sel, 'Connection problem — check your database URL / internet.');
+  const fail = (sel) => () => setErr(sel, 'Connection problem — check your database URL / internet.');
 
   async function uniqueCode() {
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -428,15 +445,18 @@ function initChat(win) {
         const code = await uniqueCode();
         await store.put('users/' + key, { name: u, pw, code });
         await store.put('codes/' + code, { t: 'u', k: key });
+        await ensurePublicChat(store, key, u);
       } else if (!existing || existing.pw !== pw) {
         return setErr('.ch-err', 'Wrong username or password');
+      } else {
+        await ensurePublicChat(store, key, existing.name);
       }
-      me = key; myUser = null; cur = null; sig = '';
+      me = key; myUser = null; cur = PUBLIC_ID; sig = ''; publicChecked = true;
       localStorage.setItem(SESSION, me);
       setErr('.ch-err', '');
       $('.ch-p').value = '';
       refresh();
-    } catch (e) { fail('.ch-err')(e); }
+    } catch (e) { fail('.ch-err')(); }
   }
 
   async function addFriend() {
@@ -455,7 +475,7 @@ function initChat(win) {
       await store.put(`userchats/${me}/${id}`, true);
       await store.put(`userchats/${entry.k}/${id}`, true);
       cur = id; $('.ch-code').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
-    } catch (e) { fail('.ch-err2')(e); }
+    } catch (e) { fail('.ch-err2')(); }
   }
 
   async function joinGc() {
@@ -467,7 +487,7 @@ function initChat(win) {
       await store.put(`chats/${entry.id}/members/${me}`, myUser.name);
       await store.put(`userchats/${me}/${entry.id}`, true);
       cur = entry.id; $('.ch-code').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
-    } catch (e) { fail('.ch-err2')(e); }
+    } catch (e) { fail('.ch-err2')(); }
   }
 
   async function makeGc() {
@@ -480,7 +500,7 @@ function initChat(win) {
       await store.put('codes/' + code, { t: 'g', id });
       await store.put(`userchats/${me}/${id}`, true);
       cur = id; $('.ch-gname').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
-    } catch (e) { fail('.ch-err2')(e); }
+    } catch (e) { fail('.ch-err2')(); }
   }
 
   async function send() {
@@ -490,11 +510,11 @@ function initChat(win) {
     try {
       await store.post('messages/' + cur, { from: me, name: myUser.name, text, t: Date.now() });
       sig = ''; refresh();
-    } catch (e) { fail('.ch-err2')(e); input.value = text; }
+    } catch (e) { fail('.ch-err2')(); input.value = text; }
   }
 
   function chatName(c) {
-    if (c.type === 'gc') return '👥 ' + c.name;
+    if (c.type === 'gc') return (c.code === PUBLIC_CODE ? '🌍 ' : '👥 ') + c.name;
     const o = Object.entries(c.members || {}).find(([k]) => k !== me);
     return o ? o[1] : 'Chat';
   }
@@ -509,7 +529,15 @@ function initChat(win) {
       myUser = await store.get('users/' + me);
       if (!myUser) { me = null; localStorage.removeItem(SESSION); return doRefresh(); }
     }
-    const ids = Object.keys((await store.get('userchats/' + me)) || {});
+    // Existing accounts (and returning sessions) also get added to Public Chat
+    if (!publicChecked) {
+      await ensurePublicChat(store, me, myUser.name);
+      publicChecked = true;
+      if (!cur) cur = PUBLIC_ID;
+    }
+
+    let ids = Object.keys((await store.get('userchats/' + me)) || {});
+    ids.sort((a, b) => (b === PUBLIC_ID) - (a === PUBLIC_ID));
     for (const id of ids) if (!meta[id]) { const c = await store.get('chats/' + id); if (c) meta[id] = c; }
     let msgs = [];
     if (cur && ids.includes(cur)) {
@@ -567,8 +595,10 @@ function initChat(win) {
     if (!win.isConnected) return clearInterval(timer);
     if (running) { again = true; return; }
     running = true;
-    try { await doRefresh(); if (me) setErr('.ch-err2', $('.ch-err2').textContent.startsWith('Connection') ? '' : $('.ch-err2').textContent); }
-    catch (e) { if (me) setErr('.ch-err2', 'Connection problem — retrying…'); }
+    try {
+      await doRefresh();
+      if (me && $('.ch-err2').textContent.startsWith('Connection')) setErr('.ch-err2', '');
+    } catch (e) { if (me) setErr('.ch-err2', 'Connection problem — retrying…'); }
     finally { running = false; if (again) { again = false; refresh(); } }
   }
 
@@ -580,7 +610,7 @@ function initChat(win) {
     else if (act === 'joingc') joinGc();
     else if (act === 'mkgc') makeGc();
     else if (act === 'send') send();
-    else if (act === 'logout') { me = null; myUser = null; cur = null; sig = ''; localStorage.removeItem(SESSION); refresh(); }
+    else if (act === 'logout') { me = null; myUser = null; cur = null; sig = ''; publicChecked = false; localStorage.removeItem(SESSION); refresh(); }
   });
   $('.ch-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
   $('.ch-p').addEventListener('keydown', (e) => { if (e.key === 'Enter') auth('login'); });
