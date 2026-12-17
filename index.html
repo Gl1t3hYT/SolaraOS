@@ -64,6 +64,32 @@ textarea.notepad-area{width:100%;height:100%;background:transparent;border:none;
 .br-result a{font-size:15px;font-weight:500}
 .br-result p{font-size:13px;opacity:.8;margin-top:2px}
 .br-full{display:inline-block;margin-bottom:12px;font-size:13px}
+/* Chat */
+.ch{height:100%}
+.ch-auth{max-width:240px;margin:20px auto;display:flex;flex-direction:column;gap:8px;text-align:center}
+.ch input{padding:6px 10px;border-radius:6px;border:none;background:rgba(255,255,255,.15);color:#fff;outline:none;user-select:text;min-width:0}
+.ch input::placeholder{color:rgba(255,255,255,.55)}
+.ch button{padding:5px 10px;border:none;border-radius:6px;background:rgba(255,255,255,.15);color:#fff;cursor:pointer}
+.ch button:hover{background:rgba(255,255,255,.28)}
+.ch .pri{background:#0072ff}
+.ch-err{font-size:12px;color:#ff8f8f;min-height:14px}
+.ch-main{display:flex;height:100%;gap:10px}
+.ch-side{width:190px;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+.ch-me{font-size:12px;opacity:.9;background:rgba(255,255,255,.1);padding:6px 8px;border-radius:6px}
+.ch-me b{color:#ffd166;letter-spacing:1px}
+.ch-list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
+.ch-item{padding:7px 9px;border-radius:6px;cursor:pointer;font-size:13px;background:rgba(255,255,255,.06)}
+.ch-item:hover{background:rgba(255,255,255,.15)}
+.ch-item.on{background:#0072ff}
+.ch-row{display:flex;gap:4px}.ch-row input{flex:1;width:0}
+.ch-pane{flex:1;display:flex;flex-direction:column;min-width:0}
+.ch-head{font-weight:600;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.12);font-size:13px}
+.ch-head span{font-weight:400;opacity:.7;font-size:12px;margin-left:6px}
+.ch-msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:8px 0;min-height:0}
+.ch-m{max-width:80%;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.14);align-self:flex-start;word-break:break-word}
+.ch-m.me{align-self:flex-end;background:#0072ff}
+.ch-m small{display:block;font-size:10px;opacity:.7}
+.ch-send{display:flex;gap:6px}.ch-send input{flex:1}
 </style>
 </head>
 <body>
@@ -93,6 +119,7 @@ textarea.notepad-area{width:100%;height:100%;background:transparent;border:none;
   <div class="desktop-icon" ondblclick="openApp('notes')"><div class="icon-box" style="background:linear-gradient(135deg,#f6d365,#fda085);">📝</div><span class="icon-label">Notes</span></div>
   <div class="desktop-icon" ondblclick="openApp('calc')"><div class="icon-box" style="background:linear-gradient(135deg,#434343,#000);">🧮</div><span class="icon-label">Calculator</span></div>
   <div class="desktop-icon" ondblclick="openApp('browser')"><div class="icon-box" style="background:linear-gradient(135deg,#00c6ff,#0072ff);">🌐</div><span class="icon-label">Browser</span></div>
+  <div class="desktop-icon" ondblclick="openApp('chat')"><div class="icon-box" style="background:linear-gradient(135deg,#a8ff78,#78ffd6);">💬</div><span class="icon-label">Chat</span></div>
   <div class="desktop-icon" ondblclick="openApp('settings')"><div class="icon-box" style="background:linear-gradient(135deg,#8e9eab,#eef2f3);color:#222;">⚙️</div><span class="icon-label">Wallpapers</span></div>
 </div>
 
@@ -103,6 +130,7 @@ textarea.notepad-area{width:100%;height:100%;background:transparent;border:none;
     <div class="dock-item" title="Browser" style="background:linear-gradient(135deg,#00c6ff,#0072ff);" onclick="openApp('browser')">🌐</div>
     <div class="dock-item" title="Terminal" style="background:#1e1e1e;border:1px solid #555;" onclick="openApp('terminal')">💻</div>
     <div class="dock-item" title="Wallpapers" style="background:linear-gradient(135deg,#8e9eab,#eef2f3);" onclick="openApp('settings')">⚙️</div>
+    <div class="dock-item" title="Chat" style="background:linear-gradient(135deg,#a8ff78,#78ffd6);" onclick="openApp('chat')">💬</div>
   </div>
 </div>
 
@@ -151,6 +179,34 @@ function openApp(appId) {
           <button class="br-btn br-go" data-act="go">Go</button>
         </div>
         <div class="br-view"></div></div>`
+    },
+    chat: {
+      title: 'Solara Chat', width: '620px', height: '420px', init: initChat,
+      content: `<div class="ch">
+        <div class="ch-auth">
+          <h3 style="font-weight:500">💬 Solara Chat</h3>
+          <input class="ch-u" placeholder="Username" maxlength="16">
+          <input class="ch-p" type="password" placeholder="Password">
+          <button class="pri" data-act="login">Log in</button>
+          <button data-act="signup">Create account</button>
+          <div class="ch-err"></div>
+        </div>
+        <div class="ch-main" style="display:none">
+          <div class="ch-side">
+            <div class="ch-me"></div>
+            <div class="ch-list"></div>
+            <div class="ch-row"><input class="ch-code" placeholder="Friend / group code" maxlength="6"></div>
+            <div class="ch-row"><button data-act="addf" style="flex:1">Add friend</button><button data-act="joingc" style="flex:1">Join GC</button></div>
+            <div class="ch-row"><input class="ch-gname" placeholder="New group name" maxlength="24"><button data-act="mkgc">Create</button></div>
+            <div class="ch-err ch-err2"></div>
+            <button data-act="logout">Log out</button>
+          </div>
+          <div class="ch-pane">
+            <div class="ch-head">Select a chat</div>
+            <div class="ch-msgs"></div>
+            <div class="ch-send"><input class="ch-text" placeholder="Type a message…"><button class="pri" data-act="send">Send</button></div>
+          </div>
+        </div></div>`
     },
     terminal: {
       title: 'Terminal', width: '480px', height: '300px',
@@ -267,6 +323,153 @@ function handleTerm(e, input) {
   else out.textContent = `Command not found: ${cmd}`;
   input.parentElement.parentElement.insertBefore(out, input.parentElement);
   input.value = '';
+}
+
+// Chat App
+function initChat(win) {
+  const KEY = 'solaraos_chat_db';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || { users: {}, chats: {} }; } catch { return { users: {}, chats: {} }; } };
+  const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
+  const hash = (s) => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
+  const genCode = (db) => {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c;
+    do { c = Array.from({ length: 6 }, () => A[Math.floor(Math.random() * A.length)]).join(''); }
+    while (Object.values(db.users).some(u => u.code === c) || Object.values(db.chats).some(g => g.code === c));
+    return c;
+  };
+  const $ = (s) => win.querySelector(s);
+  let me = sessionStorage.getItem('solaraos_chat_user');
+  let cur = null, sig = '';
+
+  const setErr = (sel, t) => { $(sel).textContent = t; };
+
+  function auth(mode) {
+    const u = $('.ch-u').value.trim(), p = $('.ch-p').value;
+    if (!/^[\w]{3,16}$/.test(u)) return setErr('.ch-err', 'Username: 3-16 letters, numbers or _');
+    if (p.length < 4) return setErr('.ch-err', 'Password must be at least 4 characters');
+    const db = load(), key = u.toLowerCase();
+    if (mode === 'signup') {
+      if (db.users[key]) return setErr('.ch-err', 'That username is taken');
+      db.users[key] = { name: u, pw: hash(p), code: genCode(db) };
+      save(db);
+    } else if (!db.users[key] || db.users[key].pw !== hash(p)) {
+      return setErr('.ch-err', 'Wrong username or password');
+    }
+    me = key;
+    sessionStorage.setItem('solaraos_chat_user', me);
+    setErr('.ch-err', ''); sig = ''; refresh();
+  }
+
+  function addFriend() {
+    const code = $('.ch-code').value.trim().toUpperCase(), db = load();
+    const other = Object.keys(db.users).find(k => db.users[k].code === code);
+    if (!other) return setErr('.ch-err2', 'No user with that code');
+    if (other === me) return setErr('.ch-err2', "That's your own code");
+    const id = 'dm:' + [me, other].sort().join('|');
+    if (!db.chats[id]) db.chats[id] = { type: 'dm', members: [me, other], msgs: [] };
+    save(db); cur = id; $('.ch-code').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+  }
+
+  function joinGc() {
+    const code = $('.ch-code').value.trim().toUpperCase(), db = load();
+    const id = Object.keys(db.chats).find(k => db.chats[k].type === 'gc' && db.chats[k].code === code);
+    if (!id) return setErr('.ch-err2', 'No group with that code');
+    if (!db.chats[id].members.includes(me)) db.chats[id].members.push(me);
+    save(db); cur = id; $('.ch-code').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+  }
+
+  function makeGc() {
+    const name = $('.ch-gname').value.trim();
+    if (!name) return setErr('.ch-err2', 'Enter a group name');
+    const db = load(), id = 'gc:' + Date.now();
+    db.chats[id] = { type: 'gc', name, code: genCode(db), members: [me], msgs: [] };
+    save(db); cur = id; $('.ch-gname').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+  }
+
+  function send() {
+    const input = $('.ch-text'), text = input.value.trim();
+    if (!text || !cur) return;
+    const db = load();
+    if (!db.chats[cur]) return;
+    db.chats[cur].msgs.push({ from: me, text, t: Date.now() });
+    save(db); input.value = ''; sig = ''; refresh();
+  }
+
+  function chatName(db, id) {
+    const c = db.chats[id];
+    if (c.type === 'gc') return '👥 ' + c.name;
+    const o = c.members.find(m => m !== me);
+    return db.users[o] ? db.users[o].name : o;
+  }
+
+  function refresh() {
+    if (!win.isConnected) return clearInterval(timer);
+    const db = load();
+    if (me && !db.users[me]) { me = null; sessionStorage.removeItem('solaraos_chat_user'); }
+    $('.ch-auth').style.display = me ? 'none' : 'flex';
+    $('.ch-main').style.display = me ? 'flex' : 'none';
+    if (!me) return;
+
+    const mine = Object.keys(db.chats).filter(id => db.chats[id].members.includes(me));
+    if (cur && !mine.includes(cur)) cur = null;
+    const chat = cur ? db.chats[cur] : null;
+    const newSig = JSON.stringify([me, cur, mine, chat && chat.msgs.length, chat && chat.members.length]);
+    if (newSig === sig) return;
+    sig = newSig;
+
+    const user = db.users[me];
+    $('.ch-me').innerHTML = '';
+    $('.ch-me').append('👤 ' + user.name + ' · My code: ');
+    const b = document.createElement('b'); b.textContent = user.code; $('.ch-me').append(b);
+
+    const list = $('.ch-list'); list.innerHTML = '';
+    if (!mine.length) { const n = document.createElement('div'); n.className = 'ch-item'; n.style.opacity = '.6'; n.textContent = 'No chats yet. Add a friend or join a group!'; list.append(n); }
+    mine.forEach(id => {
+      const d = document.createElement('div');
+      d.className = 'ch-item' + (id === cur ? ' on' : '');
+      d.textContent = chatName(db, id);
+      d.onclick = () => { cur = id; sig = ''; refresh(); };
+      list.append(d);
+    });
+
+    const head = $('.ch-head'), box = $('.ch-msgs');
+    head.textContent = chat ? chatName(db, cur) : 'Select a chat';
+    if (chat && chat.type === 'gc') {
+      const s = document.createElement('span');
+      s.textContent = `Invite code: ${chat.code} · ${chat.members.length} member${chat.members.length > 1 ? 's' : ''}`;
+      head.append(s);
+    }
+    box.innerHTML = '';
+    if (chat) chat.msgs.forEach(m => {
+      const d = document.createElement('div');
+      d.className = 'ch-m' + (m.from === me ? ' me' : '');
+      if (chat.type === 'gc' && m.from !== me) {
+        const s = document.createElement('small');
+        s.textContent = db.users[m.from] ? db.users[m.from].name : m.from;
+        d.append(s);
+      }
+      d.append(document.createTextNode(m.text));
+      box.append(d);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  win.addEventListener('click', (e) => {
+    const act = e.target.dataset && e.target.dataset.act;
+    if (act === 'login') auth('login');
+    else if (act === 'signup') auth('signup');
+    else if (act === 'addf') addFriend();
+    else if (act === 'joingc') joinGc();
+    else if (act === 'mkgc') makeGc();
+    else if (act === 'send') send();
+    else if (act === 'logout') { me = null; cur = null; sessionStorage.removeItem('solaraos_chat_user'); sig = ''; refresh(); }
+  });
+  $('.ch-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  $('.ch-p').addEventListener('keydown', (e) => { if (e.key === 'Enter') auth('login'); });
+
+  window.addEventListener('storage', (e) => { if (e.key === KEY) refresh(); });
+  const timer = setInterval(refresh, 1500);
+  refresh();
 }
 
 // Mini Browser
