@@ -1,19 +1,542 @@
-<iframe 
-  src="https://d2stkrd586kxhh.cloudfront.net/" 
-  name="SolaraOS" 
-  scrolling="no" 
-  style="
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    border: none;
-    margin: 0;
-    padding: 0;
-    z-index: 9999;
-  " 
-  loading="lazy" 
-  allowfullscreen 
-  sandbox="allow-scripts allow-same-origin allow-forms">
-</iframe>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolaraOS — Web Desktop</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body, html {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+      background-size: cover;
+      background-position: center;
+      color: #fff;
+    }
+
+    /* Lock Screen */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      backdrop-filter: blur(25px);
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+
+    #lock-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #lock-time {
+      font-size: 5rem;
+      font-weight: 200;
+      letter-spacing: -2px;
+    }
+
+    #lock-date {
+      font-size: 1.2rem;
+      opacity: 0.85;
+      margin-bottom: 2.5rem;
+    }
+
+    .avatar {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00c6ff, #0072ff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+
+    .login-btn {
+      padding: 10px 26px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      font-size: 0.95rem;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: background 0.2s;
+    }
+
+    .login-btn:hover {
+      background: rgba(255,255,255,0.35);
+    }
+
+    /* Top Menu Bar */
+    #menubar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background: rgba(25, 25, 30, 0.55);
+      backdrop-filter: blur(16px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 14px;
+      font-size: 13px;
+      z-index: 5000;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .menu-left, .menu-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .menu-item {
+      cursor: pointer;
+      opacity: 0.9;
+    }
+
+    .menu-item:hover {
+      opacity: 1;
+    }
+
+    /* Desktop Icons */
+    #desktop {
+      position: absolute;
+      top: 28px;
+      bottom: 80px;
+      left: 0;
+      right: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 20px;
+    }
+
+    .desktop-icon {
+      width: 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 10px;
+      transition: background 0.15s;
+    }
+
+    .desktop-icon:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .icon-box {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      margin-bottom: 6px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+
+    .icon-label {
+      font-size: 12px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+
+    /* App Windows */
+    .window {
+      position: absolute;
+      width: 480px;
+      height: 340px;
+      background: rgba(30, 30, 35, 0.85);
+      backdrop-filter: blur(20px);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      resize: both;
+      min-width: 280px;
+      min-height: 200px;
+    }
+
+    .window-header {
+      height: 36px;
+      background: rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      cursor: grab;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .window-header:active {
+      cursor: grabbing;
+    }
+
+    .traffic-lights {
+      display: flex;
+      gap: 8px;
+      margin-right: 12px;
+    }
+
+    .tl-btn {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .tl-close { background: #ff5f56; }
+    .tl-min { background: #ffbd2e; }
+    .tl-max { background: #27c93f; }
+
+    .window-title {
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0.9;
+      flex: 1;
+      text-align: center;
+      margin-right: 44px;
+    }
+
+    .window-body {
+      flex: 1;
+      padding: 14px;
+      overflow: auto;
+      user-select: text;
+      font-size: 14px;
+    }
+
+    /* Built-in App Styles */
+    textarea.notepad-area {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 15px;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      height: 100%;
+    }
+
+    .calc-display {
+      grid-column: span 4;
+      background: rgba(0,0,0,0.4);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 24px;
+      text-align: right;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .calc-btn {
+      background: rgba(255,255,255,0.12);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .calc-btn:hover { background: rgba(255,255,255,0.22); }
+    .calc-op { background: #ff9f0a; }
+    .calc-op:hover { background: #ffb340; }
+
+    /* Bottom Dock */
+    #dock-container {
+      position: fixed;
+      bottom: 12px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      z-index: 5000;
+      pointer-events: none;
+    }
+
+    #dock {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 18px;
+      padding: 8px 12px;
+      display: flex;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+
+    .dock-item {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .dock-item:hover {
+      transform: translateY(-8px) scale(1.15);
+    }
+
+    .wp-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .wp-option {
+      height: 90px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+
+    .wp-option:hover {
+      border-color: #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Lock Screen -->
+  <div id="lock-screen">
+    <div id="lock-time">12:00</div>
+    <div id="lock-date">Wednesday, December 16</div>
+    <div class="avatar">☀️</div>
+    <h3 style="margin-bottom: 14px; font-weight: 500;">Guest User</h3>
+    <button class="login-btn" onclick="unlockDesktop()">Enter Desktop</button>
+  </div>
+
+  <!-- Top Menu Bar -->
+  <div id="menubar">
+    <div class="menu-left">
+      <span class="menu-item"><strong>☀️ SolaraOS</strong></span>
+      <span class="menu-item" id="active-app-name">Finder</span>
+      <span class="menu-item" onclick="openApp('notes')">File</span>
+      <span class="menu-item" onclick="openApp('settings')">Settings</span>
+    </div>
+    <div class="menu-right">
+      <span class="menu-item" onclick="lockDesktop()">🔒 Lock</span>
+      <span class="menu-item" id="menubar-clock">12:00 PM</span>
+    </div>
+  </div>
+
+  <!-- Desktop Area -->
+  <div id="desktop">
+    <div class="desktop-icon" ondblclick="openApp('notes')">
+      <div class="icon-box" style="background: linear-gradient(135deg, #f6d365, #fda085);">📝</div>
+      <span class="icon-label">Notes</span>
+    </div>
+    <div class="desktop-icon" ondblclick="openApp('calc')">
+      <div class="icon-box" style="background: linear-gradient(135deg, #434343, #000000);">🧮</div>
+      <span class="icon-label">Calculator</span>
+    </div>
+    <div class="desktop-icon" ondblclick="openApp('browser')">
+      <div class="icon-box" style="background: linear-gradient(135deg, #00c6ff, #0072ff);">🌐</div>
+      <span class="icon-label">Browser</span>
+    </div>
+    <div class="desktop-icon" ondblclick="openApp('settings')">
+      <div class="icon-box" style="background: linear-gradient(135deg, #8e9eab, #eef2f3); color:#222;">⚙️</div>
+      <span class="icon-label">Wallpapers</span>
+    </div>
+  </div>
+
+  <!-- Bottom Dock -->
+  <div id="dock-container">
+    <div id="dock">
+      <div class="dock-item" title="Notes" style="background: linear-gradient(135deg, #f6d365, #fda085);" onclick="openApp('notes')">📝</div>
+      <div class="dock-item" title="Calculator" style="background: linear-gradient(135deg, #434343, #000000);" onclick="openApp('calc')">🧮</div>
+      <div class="dock-item" title="Browser" style="background: linear-gradient(135deg, #00c6ff, #0072ff);" onclick="openApp('browser')">🌐</div>
+      <div class="dock-item" title="Terminal" style="background: #1e1e1e; border: 1px solid #555;" onclick="openApp('terminal')">💻</div>
+      <div class="dock-item" title="Wallpapers" style="background: linear-gradient(135deg, #8e9eab, #eef2f3);" onclick="openApp('settings')">⚙️</div>
+    </div>
+  </div>
+
+  <script>
+    let zIndexCounter = 100;
+    let windowOffset = 0;
+
+    // Clock Updater
+    function updateClocks() {
+      const now = new Date();
+const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const dateStr = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+document.getElementById('menubar-clock').textContent = timeStr;
+document.getElementById('lock-time').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+document.getElementById('lock-date').textContent = dateStr;
+}
+setInterval(updateClocks, 1000);
+updateClocks();
+function unlockDesktop() {
+document.getElementById('lock-screen').classList.add('hidden');
+}
+function lockDesktop() {
+document.getElementById('lock-screen').classList.remove('hidden');
+}
+// Window Factory
+function openApp(appId) {
+const apps = {
+notes: {
+title: 'Notes',
+width: '440px',
+height: '320px',
+content: <textarea class="notepad-area" placeholder="Start typing your notes here..."></textarea>
+},
+calc: {
+title: 'Calculator',
+width: '290px',
+height: '380px',
+content:  <div class="calc-grid"> <div class="calc-display" id="calc-disp">0</div> <button class="calc-btn" onclick="calcInput('7')">7</button> <button class="calc-btn" onclick="calcInput('8')">8</button> <button class="calc-btn" onclick="calcInput('9')">9</button> <button class="calc-btn calc-op" onclick="calcInput('/')">÷</button> <button class="calc-btn" onclick="calcInput('4')">4</button> <button class="calc-btn" onclick="calcInput('5')">5</button> <button class="calc-btn" onclick="calcInput('6')">6</button> <button class="calc-btn calc-op" onclick="calcInput('*')">×</button> <button class="calc-btn" onclick="calcInput('1')">1</button> <button class="calc-btn" onclick="calcInput('2')">2</button> <button class="calc-btn" onclick="calcInput('3')">3</button> <button class="calc-btn calc-op" onclick="calcInput('-')">−</button> <button class="calc-btn" onclick="calcClear()">C</button> <button class="calc-btn" onclick="calcInput('0')">0</button> <button class="calc-btn calc-op" onclick="calcEval()">=</button> <button class="calc-btn calc-op" onclick="calcInput('+')">+</button> </div>
+},
+browser: {
+title: 'Mini Browser',
+width: '640px',
+height: '440px',
+content:  <div style="display:flex; gap:8px; margin-bottom:10px;"> <input id="url-bar" type="text" value="https://wikipedia.org" style="flex:1; padding:6px 10px; border-radius:6px; border:none; background:rgba(255,255,255,0.15); color:#fff;"> <button onclick="document.getElementById('web-frame').src = document.getElementById('url-bar').value" style="padding:6px 14px; border-radius:6px; border:none; background:#0072ff; color:#fff; cursor:pointer;">Go</button> </div> <iframe id="web-frame" src="https://wikipedia.org" style="width:100%; height:calc(100% - 42px); border:none; border-radius:6px; background:#fff;"></iframe>
+},
+terminal: {
+title: 'Terminal',
+width: '480px',
+height: '300px',
+content:  <div style="font-family: monospace; color: #4af626;"> <div>SolaraOS Kernel v1.0.0 ready.</div> <div>Type 'help' for available commands.</div><br> <div>guest@solara:~$ <input type="text" onkeydown="handleTerm(event, this)" style="background:transparent; border:none; color:#4af626; font-family:monospace; outline:none; width:70%;"></div> </div>
+},
+settings: {
+title: 'Wallpaper Settings',
+width: '400px',
+height: '300px',
+content: `
+Choose a desktop background:
+`
+}
+};
+const app = apps[appId];
+if (!app) return;
+const win = document.createElement('div');
+win.className = 'window';
+win.style.width = app.width;
+win.style.height = app.height;
+win.style.top = ${80 + windowOffset}px;
+win.style.left = ${140 + windowOffset}px;
+win.style.zIndex = ++zIndexCounter;
+windowOffset = (windowOffset + 25) % 150;
+win.innerHTML = <div class="window-header"> <div class="traffic-lights"> <div class="tl-btn tl-close" onclick="this.closest('.window').remove()"></div> <div class="tl-btn tl-min" onclick="this.closest('.window').style.display='none'"></div> <div class="tl-btn tl-max" onclick="toggleMax(this.closest('.window'))"></div> </div> <div class="window-title">${app.title}</div> </div> <div class="window-body">${app.content}</div>;
+win.addEventListener('mousedown', () => {
+win.style.zIndex = ++zIndexCounter;
+document.getElementById('active-app-name').textContent = app.title;
+});
+makeDraggable(win);
+document.body.appendChild(win);
+document.getElementById('active-app-name').textContent = app.title;
+}
+// Draggable Window Logic
+function makeDraggable(win) {
+const header = win.querySelector('.window-header');
+let isDragging = false, startX, startY, initialLeft, initialTop;
+header.addEventListener('mousedown', (e) => {
+if (e.target.classList.contains('tl-btn')) return;
+isDragging = true;
+startX = e.clientX;
+startY = e.clientY;
+initialLeft = win.offsetLeft;
+initialTop = win.offsetTop;
+});
+window.addEventListener('mousemove', (e) => {
+if (!isDragging) return;
+win.style.left = ${initialLeft + (e.clientX - startX)}px;
+win.style.top = ${Math.max(28, initialTop + (e.clientY - startY))}px;
+});
+window.addEventListener('mouseup', () => isDragging = false);
+}
+function toggleMax(win) {
+if (win.dataset.maximized === 'true') {
+win.style.top = win.dataset.prevTop;
+win.style.left = win.dataset.prevLeft;
+win.style.width = win.dataset.prevWidth;
+win.style.height = win.dataset.prevHeight;
+win.dataset.maximized = 'false';
+} else {
+win.dataset.prevTop = win.style.top;
+win.dataset.prevLeft = win.style.left;
+win.dataset.prevWidth = win.style.width;
+win.dataset.prevHeight = win.style.height;
+win.style.top = '28px';
+win.style.left = '0px';
+win.style.width = '100vw';
+win.style.height = 'calc(100vh - 108px)';
+win.dataset.maximized = 'true';
+}
+}
+function setWallpaper(bg) {
+document.body.style.background = bg;
+}
+// Calculator Logic
+let calcExpr = '';
+function calcInput(val) {
+calcExpr += val;
+document.getElementById('calc-disp').textContent = calcExpr;
+}
+function calcClear() {
+calcExpr = '';
+document.getElementById('calc-disp').textContent = '0';
+}
+function calcEval() {
+try {
+calcExpr = String(Function('"use strict";return (' + calcExpr + ')')());
+document.getElementById('calc-disp').textContent = calcExpr;
+} catch {
+document.getElementById('calc-disp').textContent = 'Error';
+calcExpr = '';
+}
+}
+// Terminal Logic
+function handleTerm(e, input) {
+if (e.key === 'Enter') {
+const cmd = input.value.trim().toLowerCase();
+const out = document.createElement('div');
+if (cmd === 'help') out.textContent = 'Commands: help, date, clear, whoami';
+else if (cmd === 'date') out.textContent = new Date().toString();
+else if (cmd === 'whoami') out.textContent = 'guest';
+else if (cmd === 'clear') { input.parentElement.parentElement.innerHTML = ''; return; }
+else out.textContent = Command not found: ${cmd};
+input.parentElement.parentElement.insertBefore(out, input.parentElement);
+input.value = '';
+}
+}
