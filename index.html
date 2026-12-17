@@ -143,6 +143,14 @@ textarea.notepad-area{width:100%;height:100%;background:transparent;border:none;
 // ============================================================
 const CHAT_DB_URL = 'https://solaraos-2c262-default-rtdb.firebaseio.com';
 
+// ============================================================
+//  BROWSER PROXY SETTING — paste your Cloudflare Worker URL
+//  (e.g. 'https://solara-proxy.yourname.workers.dev') so sites
+//  that normally refuse to load inside the Mini Browser work.
+//  Leave empty to load sites directly (many will be blocked).
+// ============================================================
+const BROWSER_PROXY_URL = 'https://solara-proxy.jzane0925.workers.dev/';
+
 // The global group chat everyone is added to automatically
 const PUBLIC_ID = 'gc-public';
 const PUBLIC_NAME = 'Public Chat';
@@ -671,14 +679,17 @@ function initBrowser(win) {
   }
 
   function showPage(url) {
+    const proxy = BROWSER_PROXY_URL.trim().replace(/\/+$/, '');
     const note = el('div', 'br-note');
-    note.append('Blank page? This site may block embedding. ');
+    note.append(proxy
+      ? 'Loaded through your proxy. Some sites may still break. '
+      : 'Blank page? This site blocks embedding — set BROWSER_PROXY_URL to fix it. ');
     const a = el('a', null, 'Open in new tab ↗');
     a.href = url; a.target = '_blank'; a.rel = 'noopener';
     note.append(a);
     const frame = el('iframe', 'br-frame');
     frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-same-origin allow-popups');
-    frame.src = url;
+    frame.src = proxy ? `${proxy}/?url=${encodeURIComponent(url)}` : url;
     view.append(note, frame);
   }
 
