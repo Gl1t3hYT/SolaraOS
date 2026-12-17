@@ -66,13 +66,15 @@ textarea.notepad-area{width:100%;height:100%;background:transparent;border:none;
 .br-full{display:inline-block;margin-bottom:12px;font-size:13px}
 /* Chat */
 .ch{height:100%}
-.ch-auth{max-width:240px;margin:20px auto;display:flex;flex-direction:column;gap:8px;text-align:center}
+.ch-auth{max-width:250px;margin:14px auto;display:flex;flex-direction:column;gap:8px;text-align:center}
 .ch input{padding:6px 10px;border-radius:6px;border:none;background:rgba(255,255,255,.15);color:#fff;outline:none;user-select:text;min-width:0}
 .ch input::placeholder{color:rgba(255,255,255,.55)}
 .ch button{padding:5px 10px;border:none;border-radius:6px;background:rgba(255,255,255,.15);color:#fff;cursor:pointer}
 .ch button:hover{background:rgba(255,255,255,.28)}
 .ch .pri{background:#0072ff}
 .ch-err{font-size:12px;color:#ff8f8f;min-height:14px}
+.ch-mode{font-size:11px;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.08)}
+.ch-mode.on{color:#8dffb0}.ch-mode.off{color:#ffd166}
 .ch-main{display:flex;height:100%;gap:10px}
 .ch-side{width:190px;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
 .ch-me{font-size:12px;opacity:.9;background:rgba(255,255,255,.1);padding:6px 8px;border-radius:6px}
@@ -135,6 +137,14 @@ textarea.notepad-area{width:100%;height:100%;background:transparent;border:none;
 </div>
 
 <script>
+// ============================================================
+//  CHAT SERVER SETTING — paste your Firebase Realtime Database
+//  URL between the quotes, e.g.
+//  const CHAT_DB_URL = 'https://yourproject-default-rtdb.firebaseio.com';
+//  Leave empty for local-only chat (same browser only).
+// ============================================================
+const CHAT_DB_URL = 'https://solaraos-2c262-default-rtdb.firebaseio.com/';
+
 let zIndexCounter = 100;
 let windowOffset = 0;
 
@@ -181,10 +191,11 @@ function openApp(appId) {
         <div class="br-view"></div></div>`
     },
     chat: {
-      title: 'Solara Chat', width: '620px', height: '420px', init: initChat,
+      title: 'Solara Chat', width: '640px', height: '440px', init: initChat,
       content: `<div class="ch">
         <div class="ch-auth">
           <h3 style="font-weight:500">💬 Solara Chat</h3>
+          <div class="ch-mode"></div>
           <input class="ch-u" placeholder="Username" maxlength="16">
           <input class="ch-p" type="password" placeholder="Password">
           <button class="pri" data-act="login">Log in</button>
@@ -199,12 +210,13 @@ function openApp(appId) {
             <div class="ch-row"><button data-act="addf" style="flex:1">Add friend</button><button data-act="joingc" style="flex:1">Join GC</button></div>
             <div class="ch-row"><input class="ch-gname" placeholder="New group name" maxlength="24"><button data-act="mkgc">Create</button></div>
             <div class="ch-err ch-err2"></div>
+            <div class="ch-mode ch-mode2"></div>
             <button data-act="logout">Log out</button>
           </div>
           <div class="ch-pane">
             <div class="ch-head">Select a chat</div>
             <div class="ch-msgs"></div>
-            <div class="ch-send"><input class="ch-text" placeholder="Type a message…"><button class="pri" data-act="send">Send</button></div>
+            <div class="ch-send"><input class="ch-text" placeholder="Type a message…" maxlength="500"><button class="pri" data-act="send">Send</button></div>
           </div>
         </div></div>`
     },
@@ -325,133 +337,239 @@ function handleTerm(e, input) {
   input.value = '';
 }
 
-// Chat App
-function initChat(win) {
-  const KEY = 'solaraos_chat_db';
-  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || { users: {}, chats: {} }; } catch { return { users: {}, chats: {} }; } };
-  const save = (db) => localStorage.setItem(KEY, JSON.stringify(db));
-  const hash = (s) => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return h.toString(36); };
-  const genCode = (db) => {
-    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c;
-    do { c = Array.from({ length: 6 }, () => A[Math.floor(Math.random() * A.length)]).join(''); }
-    while (Object.values(db.users).some(u => u.code === c) || Object.values(db.chats).some(g => g.code === c));
-    return c;
+// ---------------- Chat storage (Firebase REST or local fallback) ----------------
+function makeStore() {
+  const base = CHAT_DB_URL.trim().replace(/\/+$/, '');
+  if (base) {
+    const call = async (method, path, body) => {
+      const r = await fetch(`${base}/${path}.json`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    };
+    return {
+      remote: true,
+      get: (p) => call('GET', p),
+      put: (p, v) => call('PUT', p, v),
+      post: async (p, v) => (await call('POST', p, v)).name
+    };
+  }
+  const K = 'solaraos_local_db';
+  const rd = () => { try { return JSON.parse(localStorage.getItem(K)) || {}; } catch { return {}; } };
+  const keys = (p) => p.split('/').filter(Boolean);
+  const s = {
+    remote: false,
+    get: async (p) => {
+      const v = keys(p).reduce((a, k) => (a == null ? null : a[k]), rd());
+      return v === undefined ? null : v;
+    },
+    put: async (p, v) => {
+      const root = rd(), ks = keys(p);
+      let o = root;
+      ks.slice(0, -1).forEach(k => { if (typeof o[k] !== 'object' || o[k] === null) o[k] = {}; o = o[k]; });
+      o[ks[ks.length - 1]] = v;
+      localStorage.setItem(K, JSON.stringify(root));
+      return v;
+    },
+    post: async (p, v) => {
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await s.put(p + '/' + id, v);
+      return id;
+    }
   };
+  return s;
+}
+const chatStore = makeStore();
+
+async function sha(s) {
+  try {
+    if (window.crypto && crypto.subtle) {
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('solara:' + s));
+      return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+    }
+  } catch {}
+  let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0;
+  return 'x' + h.toString(36);
+}
+
+// ---------------- Chat App ----------------
+function initChat(win) {
+  const store = chatStore;
   const $ = (s) => win.querySelector(s);
-  let me = sessionStorage.getItem('solaraos_chat_user');
-  let cur = null, sig = '';
+  const SESSION = 'solaraos_chat_user';
+  let me = localStorage.getItem(SESSION);
+  let myUser = null, cur = null, sig = '';
+  const meta = {};
+  let running = false, again = false, loggedOutByUser = false;
+
+  const modeText = store.remote ? '🟢 Online — chats sync across devices' : '🟡 Local mode — set CHAT_DB_URL to chat across devices';
+  win.querySelectorAll('.ch-mode').forEach(m => { m.textContent = modeText; m.classList.add(store.remote ? 'on' : 'off'); });
 
   const setErr = (sel, t) => { $(sel).textContent = t; };
+  const fail = (sel) => (e) => setErr(sel, 'Connection problem — check your database URL / internet.');
 
-  function auth(mode) {
-    const u = $('.ch-u').value.trim(), p = $('.ch-p').value;
-    if (!/^[\w]{3,16}$/.test(u)) return setErr('.ch-err', 'Username: 3-16 letters, numbers or _');
-    if (p.length < 4) return setErr('.ch-err', 'Password must be at least 4 characters');
-    const db = load(), key = u.toLowerCase();
-    if (mode === 'signup') {
-      if (db.users[key]) return setErr('.ch-err', 'That username is taken');
-      db.users[key] = { name: u, pw: hash(p), code: genCode(db) };
-      save(db);
-    } else if (!db.users[key] || db.users[key].pw !== hash(p)) {
-      return setErr('.ch-err', 'Wrong username or password');
+  async function uniqueCode() {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for (;;) {
+      const c = Array.from({ length: 6 }, () => A[Math.floor(Math.random() * A.length)]).join('');
+      if (!(await store.get('codes/' + c))) return c;
     }
-    me = key;
-    sessionStorage.setItem('solaraos_chat_user', me);
-    setErr('.ch-err', ''); sig = ''; refresh();
   }
 
-  function addFriend() {
-    const code = $('.ch-code').value.trim().toUpperCase(), db = load();
-    const other = Object.keys(db.users).find(k => db.users[k].code === code);
-    if (!other) return setErr('.ch-err2', 'No user with that code');
-    if (other === me) return setErr('.ch-err2', "That's your own code");
-    const id = 'dm:' + [me, other].sort().join('|');
-    if (!db.chats[id]) db.chats[id] = { type: 'dm', members: [me, other], msgs: [] };
-    save(db); cur = id; $('.ch-code').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+  async function auth(mode) {
+    const u = $('.ch-u').value.trim(), p = $('.ch-p').value;
+    if (!/^\w{3,16}$/.test(u)) return setErr('.ch-err', 'Username: 3-16 letters, numbers or _');
+    if (p.length < 4) return setErr('.ch-err', 'Password must be at least 4 characters');
+    const key = u.toLowerCase();
+    try {
+      const pw = await sha(key + ':' + p);
+      const existing = await store.get('users/' + key);
+      if (mode === 'signup') {
+        if (existing) return setErr('.ch-err', 'That username is taken');
+        const code = await uniqueCode();
+        await store.put('users/' + key, { name: u, pw, code });
+        await store.put('codes/' + code, { t: 'u', k: key });
+      } else if (!existing || existing.pw !== pw) {
+        return setErr('.ch-err', 'Wrong username or password');
+      }
+      me = key; myUser = null; cur = null; sig = '';
+      localStorage.setItem(SESSION, me);
+      setErr('.ch-err', '');
+      $('.ch-p').value = '';
+      refresh();
+    } catch (e) { fail('.ch-err')(e); }
   }
 
-  function joinGc() {
-    const code = $('.ch-code').value.trim().toUpperCase(), db = load();
-    const id = Object.keys(db.chats).find(k => db.chats[k].type === 'gc' && db.chats[k].code === code);
-    if (!id) return setErr('.ch-err2', 'No group with that code');
-    if (!db.chats[id].members.includes(me)) db.chats[id].members.push(me);
-    save(db); cur = id; $('.ch-code').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+  async function addFriend() {
+    const code = $('.ch-code').value.trim().toUpperCase();
+    if (!code) return setErr('.ch-err2', 'Enter a code');
+    try {
+      const entry = await store.get('codes/' + code);
+      if (!entry || entry.t !== 'u') return setErr('.ch-err2', 'No user with that code');
+      if (entry.k === me) return setErr('.ch-err2', "That's your own code");
+      const other = await store.get('users/' + entry.k);
+      if (!other) return setErr('.ch-err2', 'No user with that code');
+      const id = 'dm-' + [me, entry.k].sort().join('-');
+      if (!(await store.get('chats/' + id))) {
+        await store.put('chats/' + id, { type: 'dm', members: { [me]: myUser.name, [entry.k]: other.name } });
+      }
+      await store.put(`userchats/${me}/${id}`, true);
+      await store.put(`userchats/${entry.k}/${id}`, true);
+      cur = id; $('.ch-code').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+    } catch (e) { fail('.ch-err2')(e); }
   }
 
-  function makeGc() {
+  async function joinGc() {
+    const code = $('.ch-code').value.trim().toUpperCase();
+    if (!code) return setErr('.ch-err2', 'Enter a code');
+    try {
+      const entry = await store.get('codes/' + code);
+      if (!entry || entry.t !== 'g') return setErr('.ch-err2', 'No group with that code');
+      await store.put(`chats/${entry.id}/members/${me}`, myUser.name);
+      await store.put(`userchats/${me}/${entry.id}`, true);
+      cur = entry.id; $('.ch-code').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+    } catch (e) { fail('.ch-err2')(e); }
+  }
+
+  async function makeGc() {
     const name = $('.ch-gname').value.trim();
     if (!name) return setErr('.ch-err2', 'Enter a group name');
-    const db = load(), id = 'gc:' + Date.now();
-    db.chats[id] = { type: 'gc', name, code: genCode(db), members: [me], msgs: [] };
-    save(db); cur = id; $('.ch-gname').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+    try {
+      const code = await uniqueCode();
+      const id = 'gc-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await store.put('chats/' + id, { type: 'gc', name, code, members: { [me]: myUser.name } });
+      await store.put('codes/' + code, { t: 'g', id });
+      await store.put(`userchats/${me}/${id}`, true);
+      cur = id; $('.ch-gname').value = ''; setErr('.ch-err2', ''); sig = ''; refresh();
+    } catch (e) { fail('.ch-err2')(e); }
   }
 
-  function send() {
+  async function send() {
     const input = $('.ch-text'), text = input.value.trim();
     if (!text || !cur) return;
-    const db = load();
-    if (!db.chats[cur]) return;
-    db.chats[cur].msgs.push({ from: me, text, t: Date.now() });
-    save(db); input.value = ''; sig = ''; refresh();
+    input.value = '';
+    try {
+      await store.post('messages/' + cur, { from: me, name: myUser.name, text, t: Date.now() });
+      sig = ''; refresh();
+    } catch (e) { fail('.ch-err2')(e); input.value = text; }
   }
 
-  function chatName(db, id) {
-    const c = db.chats[id];
+  function chatName(c) {
     if (c.type === 'gc') return '👥 ' + c.name;
-    const o = c.members.find(m => m !== me);
-    return db.users[o] ? db.users[o].name : o;
+    const o = Object.entries(c.members || {}).find(([k]) => k !== me);
+    return o ? o[1] : 'Chat';
   }
 
-  function refresh() {
-    if (!win.isConnected) return clearInterval(timer);
-    const db = load();
-    if (me && !db.users[me]) { me = null; sessionStorage.removeItem('solaraos_chat_user'); }
-    $('.ch-auth').style.display = me ? 'none' : 'flex';
-    $('.ch-main').style.display = me ? 'flex' : 'none';
-    if (!me) return;
+  async function doRefresh() {
+    const showAuth = !me;
+    $('.ch-auth').style.display = showAuth ? 'flex' : 'none';
+    $('.ch-main').style.display = showAuth ? 'none' : 'flex';
+    if (showAuth) return;
 
-    const mine = Object.keys(db.chats).filter(id => db.chats[id].members.includes(me));
-    if (cur && !mine.includes(cur)) cur = null;
-    const chat = cur ? db.chats[cur] : null;
-    const newSig = JSON.stringify([me, cur, mine, chat && chat.msgs.length, chat && chat.members.length]);
+    if (!myUser) {
+      myUser = await store.get('users/' + me);
+      if (!myUser) { me = null; localStorage.removeItem(SESSION); return doRefresh(); }
+    }
+    const ids = Object.keys((await store.get('userchats/' + me)) || {});
+    for (const id of ids) if (!meta[id]) { const c = await store.get('chats/' + id); if (c) meta[id] = c; }
+    let msgs = [];
+    if (cur && ids.includes(cur)) {
+      const c = await store.get('chats/' + cur); if (c) meta[cur] = c;
+      const raw = (await store.get('messages/' + cur)) || {};
+      msgs = Object.values(raw).sort((a, b) => a.t - b.t).slice(-150);
+    } else cur = null;
+
+    const chat = cur ? meta[cur] : null;
+    const last = msgs.length ? msgs[msgs.length - 1].t : 0;
+    const newSig = JSON.stringify([me, cur, ids, msgs.length, last, chat && Object.keys(chat.members || {}).length]);
     if (newSig === sig) return;
     sig = newSig;
 
-    const user = db.users[me];
     $('.ch-me').innerHTML = '';
-    $('.ch-me').append('👤 ' + user.name + ' · My code: ');
-    const b = document.createElement('b'); b.textContent = user.code; $('.ch-me').append(b);
+    $('.ch-me').append('👤 ' + myUser.name + ' · My code: ');
+    const b = document.createElement('b'); b.textContent = myUser.code; $('.ch-me').append(b);
 
     const list = $('.ch-list'); list.innerHTML = '';
-    if (!mine.length) { const n = document.createElement('div'); n.className = 'ch-item'; n.style.opacity = '.6'; n.textContent = 'No chats yet. Add a friend or join a group!'; list.append(n); }
-    mine.forEach(id => {
+    const known = ids.filter(id => meta[id]);
+    if (!known.length) {
+      const n = document.createElement('div'); n.className = 'ch-item'; n.style.opacity = '.6';
+      n.textContent = 'No chats yet. Add a friend or join a group!'; list.append(n);
+    }
+    known.forEach(id => {
       const d = document.createElement('div');
       d.className = 'ch-item' + (id === cur ? ' on' : '');
-      d.textContent = chatName(db, id);
+      d.textContent = chatName(meta[id]);
       d.onclick = () => { cur = id; sig = ''; refresh(); };
       list.append(d);
     });
 
     const head = $('.ch-head'), box = $('.ch-msgs');
-    head.textContent = chat ? chatName(db, cur) : 'Select a chat';
+    head.textContent = chat ? chatName(chat) : 'Select a chat';
     if (chat && chat.type === 'gc') {
+      const n = Object.keys(chat.members || {}).length;
       const s = document.createElement('span');
-      s.textContent = `Invite code: ${chat.code} · ${chat.members.length} member${chat.members.length > 1 ? 's' : ''}`;
+      s.textContent = `Invite code: ${chat.code} · ${n} member${n === 1 ? '' : 's'}`;
       head.append(s);
     }
     box.innerHTML = '';
-    if (chat) chat.msgs.forEach(m => {
+    msgs.forEach(m => {
       const d = document.createElement('div');
       d.className = 'ch-m' + (m.from === me ? ' me' : '');
       if (chat.type === 'gc' && m.from !== me) {
-        const s = document.createElement('small');
-        s.textContent = db.users[m.from] ? db.users[m.from].name : m.from;
-        d.append(s);
+        const s = document.createElement('small'); s.textContent = m.name || m.from; d.append(s);
       }
       d.append(document.createTextNode(m.text));
       box.append(d);
     });
     box.scrollTop = box.scrollHeight;
+  }
+
+  async function refresh() {
+    if (!win.isConnected) return clearInterval(timer);
+    if (running) { again = true; return; }
+    running = true;
+    try { await doRefresh(); if (me) setErr('.ch-err2', $('.ch-err2').textContent.startsWith('Connection') ? '' : $('.ch-err2').textContent); }
+    catch (e) { if (me) setErr('.ch-err2', 'Connection problem — retrying…'); }
+    finally { running = false; if (again) { again = false; refresh(); } }
   }
 
   win.addEventListener('click', (e) => {
@@ -462,17 +580,16 @@ function initChat(win) {
     else if (act === 'joingc') joinGc();
     else if (act === 'mkgc') makeGc();
     else if (act === 'send') send();
-    else if (act === 'logout') { me = null; cur = null; sessionStorage.removeItem('solaraos_chat_user'); sig = ''; refresh(); }
+    else if (act === 'logout') { me = null; myUser = null; cur = null; sig = ''; localStorage.removeItem(SESSION); refresh(); }
   });
   $('.ch-text').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
   $('.ch-p').addEventListener('keydown', (e) => { if (e.key === 'Enter') auth('login'); });
 
-  window.addEventListener('storage', (e) => { if (e.key === KEY) refresh(); });
-  const timer = setInterval(refresh, 1500);
+  const timer = setInterval(refresh, 2000);
   refresh();
 }
 
-// Mini Browser
+// ---------------- Mini Browser ----------------
 function initBrowser(win) {
   const input = win.querySelector('.br-input');
   const view = win.querySelector('.br-view');
