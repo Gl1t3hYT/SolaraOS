@@ -397,146 +397,208 @@
     // Clock Updater
     function updateClocks() {
       const now = new Date();
-const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-const dateStr = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-document.getElementById('menubar-clock').textContent = timeStr;
-document.getElementById('lock-time').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-document.getElementById('lock-date').textContent = dateStr;
-}
-setInterval(updateClocks, 1000);
-updateClocks();
-function unlockDesktop() {
-document.getElementById('lock-screen').classList.add('hidden');
-}
-function lockDesktop() {
-document.getElementById('lock-screen').classList.remove('hidden');
-}
-// Window Factory
-function openApp(appId) {
-const apps = {
-notes: {
-title: 'Notes',
-width: '440px',
-height: '320px',
-content: <textarea class="notepad-area" placeholder="Start typing your notes here..."></textarea>
-},
-calc: {
-title: 'Calculator',
-width: '290px',
-height: '380px',
-content:  <div class="calc-grid"> <div class="calc-display" id="calc-disp">0</div> <button class="calc-btn" onclick="calcInput('7')">7</button> <button class="calc-btn" onclick="calcInput('8')">8</button> <button class="calc-btn" onclick="calcInput('9')">9</button> <button class="calc-btn calc-op" onclick="calcInput('/')">÷</button> <button class="calc-btn" onclick="calcInput('4')">4</button> <button class="calc-btn" onclick="calcInput('5')">5</button> <button class="calc-btn" onclick="calcInput('6')">6</button> <button class="calc-btn calc-op" onclick="calcInput('*')">×</button> <button class="calc-btn" onclick="calcInput('1')">1</button> <button class="calc-btn" onclick="calcInput('2')">2</button> <button class="calc-btn" onclick="calcInput('3')">3</button> <button class="calc-btn calc-op" onclick="calcInput('-')">−</button> <button class="calc-btn" onclick="calcClear()">C</button> <button class="calc-btn" onclick="calcInput('0')">0</button> <button class="calc-btn calc-op" onclick="calcEval()">=</button> <button class="calc-btn calc-op" onclick="calcInput('+')">+</button> </div>
-},
-browser: {
-title: 'Mini Browser',
-width: '640px',
-height: '440px',
-content:  <div style="display:flex; gap:8px; margin-bottom:10px;"> <input id="url-bar" type="text" value="https://wikipedia.org" style="flex:1; padding:6px 10px; border-radius:6px; border:none; background:rgba(255,255,255,0.15); color:#fff;"> <button onclick="document.getElementById('web-frame').src = document.getElementById('url-bar').value" style="padding:6px 14px; border-radius:6px; border:none; background:#0072ff; color:#fff; cursor:pointer;">Go</button> </div> <iframe id="web-frame" src="https://wikipedia.org" style="width:100%; height:calc(100% - 42px); border:none; border-radius:6px; background:#fff;"></iframe>
-},
-terminal: {
-title: 'Terminal',
-width: '480px',
-height: '300px',
-content:  <div style="font-family: monospace; color: #4af626;"> <div>SolaraOS Kernel v1.0.0 ready.</div> <div>Type 'help' for available commands.</div><br> <div>guest@solara:~$ <input type="text" onkeydown="handleTerm(event, this)" style="background:transparent; border:none; color:#4af626; font-family:monospace; outline:none; width:70%;"></div> </div>
-},
-settings: {
-title: 'Wallpaper Settings',
-width: '400px',
-height: '300px',
-content: `
-Choose a desktop background:
-`
-}
-};
-const app = apps[appId];
-if (!app) return;
-const win = document.createElement('div');
-win.className = 'window';
-win.style.width = app.width;
-win.style.height = app.height;
-win.style.top = ${80 + windowOffset}px;
-win.style.left = ${140 + windowOffset}px;
-win.style.zIndex = ++zIndexCounter;
-windowOffset = (windowOffset + 25) % 150;
-win.innerHTML = <div class="window-header"> <div class="traffic-lights"> <div class="tl-btn tl-close" onclick="this.closest('.window').remove()"></div> <div class="tl-btn tl-min" onclick="this.closest('.window').style.display='none'"></div> <div class="tl-btn tl-max" onclick="toggleMax(this.closest('.window'))"></div> </div> <div class="window-title">${app.title}</div> </div> <div class="window-body">${app.content}</div>;
-win.addEventListener('mousedown', () => {
-win.style.zIndex = ++zIndexCounter;
-document.getElementById('active-app-name').textContent = app.title;
-});
-makeDraggable(win);
-document.body.appendChild(win);
-document.getElementById('active-app-name').textContent = app.title;
-}
-// Draggable Window Logic
-function makeDraggable(win) {
-const header = win.querySelector('.window-header');
-let isDragging = false, startX, startY, initialLeft, initialTop;
-header.addEventListener('mousedown', (e) => {
-if (e.target.classList.contains('tl-btn')) return;
-isDragging = true;
-startX = e.clientX;
-startY = e.clientY;
-initialLeft = win.offsetLeft;
-initialTop = win.offsetTop;
-});
-window.addEventListener('mousemove', (e) => {
-if (!isDragging) return;
-win.style.left = ${initialLeft + (e.clientX - startX)}px;
-win.style.top = ${Math.max(28, initialTop + (e.clientY - startY))}px;
-});
-window.addEventListener('mouseup', () => isDragging = false);
-}
-function toggleMax(win) {
-if (win.dataset.maximized === 'true') {
-win.style.top = win.dataset.prevTop;
-win.style.left = win.dataset.prevLeft;
-win.style.width = win.dataset.prevWidth;
-win.style.height = win.dataset.prevHeight;
-win.dataset.maximized = 'false';
-} else {
-win.dataset.prevTop = win.style.top;
-win.dataset.prevLeft = win.style.left;
-win.dataset.prevWidth = win.style.width;
-win.dataset.prevHeight = win.style.height;
-win.style.top = '28px';
-win.style.left = '0px';
-win.style.width = '100vw';
-win.style.height = 'calc(100vh - 108px)';
-win.dataset.maximized = 'true';
-}
-}
-function setWallpaper(bg) {
-document.body.style.background = bg;
-}
-// Calculator Logic
-let calcExpr = '';
-function calcInput(val) {
-calcExpr += val;
-document.getElementById('calc-disp').textContent = calcExpr;
-}
-function calcClear() {
-calcExpr = '';
-document.getElementById('calc-disp').textContent = '0';
-}
-function calcEval() {
-try {
-calcExpr = String(Function('"use strict";return (' + calcExpr + ')')());
-document.getElementById('calc-disp').textContent = calcExpr;
-} catch {
-document.getElementById('calc-disp').textContent = 'Error';
-calcExpr = '';
-}
-}
-// Terminal Logic
-function handleTerm(e, input) {
-if (e.key === 'Enter') {
-const cmd = input.value.trim().toLowerCase();
-const out = document.createElement('div');
-if (cmd === 'help') out.textContent = 'Commands: help, date, clear, whoami';
-else if (cmd === 'date') out.textContent = new Date().toString();
-else if (cmd === 'whoami') out.textContent = 'guest';
-else if (cmd === 'clear') { input.parentElement.parentElement.innerHTML = ''; return; }
-else out.textContent = Command not found: ${cmd};
-input.parentElement.parentElement.insertBefore(out, input.parentElement);
-input.value = '';
-}
-}
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const dateStr = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+      document.getElementById('menubar-clock').textContent = timeStr;
+      document.getElementById('lock-time').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      document.getElementById('lock-date').textContent = dateStr;
+    }
+    setInterval(updateClocks, 1000);
+    updateClocks();
+
+    function unlockDesktop() {
+      document.getElementById('lock-screen').classList.add('hidden');
+    }
+
+    function lockDesktop() {
+      document.getElementById('lock-screen').classList.remove('hidden');
+    }
+
+    // Window Factory
+    function openApp(appId) {
+      const apps = {
+        notes: {
+          title: 'Notes',
+          width: '440px',
+          height: '320px',
+          content: `<textarea class="notepad-area" placeholder="Start typing your notes here..."></textarea>`
+        },
+        calc: {
+          title: 'Calculator',
+          width: '290px',
+          height: '380px',
+          content: `
+            <div class="calc-grid">
+              <div class="calc-display" id="calc-disp">0</div>
+              <button class="calc-btn" onclick="calcInput('7')">7</button>
+              <button class="calc-btn" onclick="calcInput('8')">8</button>
+              <button class="calc-btn" onclick="calcInput('9')">9</button>
+              <button class="calc-btn calc-op" onclick="calcInput('/')">÷</button>
+              <button class="calc-btn" onclick="calcInput('4')">4</button>
+              <button class="calc-btn" onclick="calcInput('5')">5</button>
+              <button class="calc-btn" onclick="calcInput('6')">6</button>
+              <button class="calc-btn calc-op" onclick="calcInput('*')">×</button>
+              <button class="calc-btn" onclick="calcInput('1')">1</button>
+              <button class="calc-btn" onclick="calcInput('2')">2</button>
+              <button class="calc-btn" onclick="calcInput('3')">3</button>
+              <button class="calc-btn calc-op" onclick="calcInput('-')">−</button>
+              <button class="calc-btn" onclick="calcClear()">C</button>
+              <button class="calc-btn" onclick="calcInput('0')">0</button>
+              <button class="calc-btn calc-op" onclick="calcEval()">=</button>
+              <button class="calc-btn calc-op" onclick="calcInput('+')">+</button>
+            </div>`
+        },
+        browser: {
+          title: 'Mini Browser',
+          width: '640px',
+          height: '440px',
+          content: `
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+              <input id="url-bar" type="text" value="https://wikipedia.org" style="flex:1; padding:6px 10px; border-radius:6px; border:none; background:rgba(255,255,255,0.15); color:#fff;">
+              <button onclick="document.getElementById('web-frame').src = document.getElementById('url-bar').value" style="padding:6px 14px; border-radius:6px; border:none; background:#0072ff; color:#fff; cursor:pointer;">Go</button>
+            </div>
+            <iframe id="web-frame" src="https://wikipedia.org" style="width:100%; height:calc(100% - 42px); border:none; border-radius:6px; background:#fff;"></iframe>`
+        },
+        terminal: {
+          title: 'Terminal',
+          width: '480px',
+          height: '300px',
+          content: `
+            <div style="font-family: monospace; color: #4af626;">
+              <div>SolaraOS Kernel v1.0.0 ready.</div>
+              <div>Type 'help' for available commands.</div><br>
+              <div>guest@solara:~$ <input type="text" onkeydown="handleTerm(event, this)" style="background:transparent; border:none; color:#4af626; font-family:monospace; outline:none; width:70%;"></div>
+            </div>`
+        },
+        settings: {
+          title: 'Wallpaper Settings',
+          width: '400px',
+          height: '300px',
+          content: `
+            <p style="margin-bottom:12px;">Choose a desktop background:</p>
+            <div class="wp-grid">
+              <div class="wp-option" style="background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);" onclick="setWallpaper('linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d)')"></div>
+              <div class="wp-option" style="background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);" onclick="setWallpaper('linear-gradient(135deg, #0f2027, #203a43, #2c5364)')"></div>
+              <div class="wp-option" style="background: linear-gradient(135deg, #ff9a9e, #fad0c4);" onclick="setWallpaper('linear-gradient(135deg, #ff9a9e, #fad0c4)')"></div>
+              <div class="wp-option" style="background: linear-gradient(135deg, #11998e, #38ef7d);" onclick="setWallpaper('linear-gradient(135deg, #11998e, #38ef7d)')"></div>
+            </div>`
+        }
+      };
+
+      const app = apps[appId];
+      if (!app) return;
+
+      const win = document.createElement('div');
+      win.className = 'window';
+      win.style.width = app.width;
+      win.style.height = app.height;
+      win.style.top = `${80 + windowOffset}px`;
+      win.style.left = `${140 + windowOffset}px`;
+      win.style.zIndex = ++zIndexCounter;
+      windowOffset = (windowOffset + 25) % 150;
+
+      win.innerHTML = `
+        <div class="window-header">
+          <div class="traffic-lights">
+            <div class="tl-btn tl-close" onclick="this.closest('.window').remove()"></div>
+            <div class="tl-btn tl-min" onclick="this.closest('.window').style.display='none'"></div>
+            <div class="tl-btn tl-max" onclick="toggleMax(this.closest('.window'))"></div>
+          </div>
+          <div class="window-title">${app.title}</div>
+        </div>
+        <div class="window-body">${app.content}</div>`;
+
+      win.addEventListener('mousedown', () => {
+        win.style.zIndex = ++zIndexCounter;
+        document.getElementById('active-app-name').textContent = app.title;
+      });
+
+      makeDraggable(win);
+      document.body.appendChild(win);
+      document.getElementById('active-app-name').textContent = app.title;
+    }
+
+    // Draggable Window Logic
+    function makeDraggable(win) {
+      const header = win.querySelector('.window-header');
+      let isDragging = false, startX, startY, initialLeft, initialTop;
+
+      header.addEventListener('mousedown', (e) => {
+        if (e.target.classList.contains('tl-btn')) return;
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        initialLeft = win.offsetLeft;
+        initialTop = win.offsetTop;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        win.style.left = `${initialLeft + (e.clientX - startX)}px`;
+        win.style.top = `${Math.max(28, initialTop + (e.clientY - startY))}px`;
+      });
+
+      window.addEventListener('mouseup', () => isDragging = false);
+    }
+
+    function toggleMax(win) {
+      if (win.dataset.maximized === 'true') {
+        win.style.top = win.dataset.prevTop;
+        win.style.left = win.dataset.prevLeft;
+        win.style.width = win.dataset.prevWidth;
+        win.style.height = win.dataset.prevHeight;
+        win.dataset.maximized = 'false';
+      } else {
+        win.dataset.prevTop = win.style.top;
+        win.dataset.prevLeft = win.style.left;
+        win.dataset.prevWidth = win.style.width;
+        win.dataset.prevHeight = win.style.height;
+        win.style.top = '28px';
+        win.style.left = '0px';
+        win.style.width = '100vw';
+        win.style.height = 'calc(100vh - 108px)';
+        win.dataset.maximized = 'true';
+      }
+    }
+
+    function setWallpaper(bg) {
+      document.body.style.background = bg;
+    }
+
+    // Calculator Logic
+    let calcExpr = '';
+    function calcInput(val) {
+      calcExpr += val;
+      document.getElementById('calc-disp').textContent = calcExpr;
+    }
+    function calcClear() {
+      calcExpr = '';
+      document.getElementById('calc-disp').textContent = '0';
+    }
+    function calcEval() {
+      try {
+        calcExpr = String(Function('"use strict";return (' + calcExpr + ')')());
+        document.getElementById('calc-disp').textContent = calcExpr;
+      } catch {
+        document.getElementById('calc-disp').textContent = 'Error';
+        calcExpr = '';
+      }
+    }
+
+    // Terminal Logic
+    function handleTerm(e, input) {
+      if (e.key === 'Enter') {
+        const cmd = input.value.trim().toLowerCase();
+        const out = document.createElement('div');
+        if (cmd === 'help') out.textContent = 'Commands: help, date, clear, whoami';
+        else if (cmd === 'date') out.textContent = new Date().toString();
+        else if (cmd === 'whoami') out.textContent = 'guest';
+        else if (cmd === 'clear') { input.parentElement.parentElement.innerHTML = ''; return; }
+        else out.textContent = `Command not found: ${cmd}`;
+        input.parentElement.parentElement.insertBefore(out, input.parentElement);
+        input.value = '';
+      }
+    }
+  </script>
+</body>
+</html>
